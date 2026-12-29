@@ -1,5 +1,6 @@
 runtime: java25
 service: docket
+service_account: docket@trevorism-project.iam.gserviceaccount.com
 entrypoint: java -XX:TieredStopAtLevel=1 -XX:AOTCache=app.aot -jar docket-all.jar
 handlers:
   - url: /.*
