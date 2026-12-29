@@ -23,8 +23,10 @@ docket only reads. It never comments, labels or writes to a tracker.
 An item's id is the first 63 bits of the SHA-256 of its canonical reference, so a feed name commits to
 exactly one work item and a registry entry whose reference does not hash to its id is ignored.
 
-An item counts as resolved only when a merged pull request closed it. It does not count if it was closed
-by hand or by a commit, and `resolvedAt` is the moment it closed.
+An item counts as resolved only when a merged pull request closed it. A squash merge counts too: GitHub
+records the merge's commit as the closer, so docket follows that commit back to the one merged pull request
+in the same repository that introduced it. It does not count if it was closed by hand, or by a commit that
+reached the branch without exactly one merged pull request. `resolvedAt` is the moment it closed.
 
 ## For maintainers
 
