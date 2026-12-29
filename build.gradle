@@ -49,6 +49,7 @@ dependencies {
 
     implementation("io.micronaut.groovy:micronaut-runtime-groovy")
     implementation("io.micronaut:micronaut-jackson-databind")
+    implementation("com.fasterxml.jackson.core:jackson-databind")
     implementation("io.micronaut.security:micronaut-security")
     runtimeOnly("org.yaml:snakeyaml")
 
@@ -61,6 +62,12 @@ dependencies {
     }
 
     runtimeOnly("ch.qos.logback:logback-classic")
+
+    implementation 'com.trevorism:micronaut-utility-beans:3.0.3'
+    implementation 'com.trevorism:secure-http-utils:3.4.0'
+    implementation 'com.trevorism:http-utils:2.3.0'
+    implementation 'com.trevorism:datastore-client:4.2.1'
+    implementation 'com.trevorism:event-client:0.1.1'
 
     testImplementation 'com.trevorism:test-result-events:0.3.0'
     acceptanceImplementation 'io.cucumber:cucumber-groovy:6.10.4'

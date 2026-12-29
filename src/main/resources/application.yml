@@ -4,7 +4,7 @@ micronaut:
   server:
     http-to-https-redirect: true
   security:
-    enabled: false
+    enabled: true
     redirect:
       enabled: false
   router:
@@ -15,6 +15,11 @@ micronaut:
       swagger-ui:
         paths: classpath:META-INF/swagger/views/swagger-ui
         mapping: /swagger-ui/**
+docket:
+  nudge-interval-millis: 30000
+  github:
+    graphql-url: https://api.github.com/graphql
+    token-secret: projects/trevorism-keys/secrets/docket-github-token/versions/latest
 netty:
   default:
     allocator:
