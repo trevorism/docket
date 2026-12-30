@@ -17,7 +17,7 @@ docket only reads. It never comments, labels or writes to a tracker.
 | `GET /api/item?ref=github:owner/repo#42` | open | The item as its tracker shows it, whether it takes bounties, and its id once registered |
 | `POST /api/item` `{"ref": "..."}` | token | Registers an open item that takes bounties. Its feed is `work:<id>` |
 | `GET /api/item/{id}` | open | A registered item as its tracker shows it now |
-| `GET /api/item/{id}/resolution` | open | Whether it resolved, when, by which contribution, and the claim comments on it |
+| `GET /api/item/{id}/resolution` | open | Whether it resolved, when, by which contribution, and the payout claims on it |
 | `POST /api/webhook/github` | open | An optional GitHub webhook that asks attest to look again |
 
 An item's id is the first 63 bits of the SHA-256 of its canonical reference, so a feed name commits to
@@ -27,6 +27,13 @@ An item counts as resolved only when a merged pull request closed it. A squash m
 records the merge's commit as the closer, so docket follows that commit back to the one merged pull request
 in the same repository that introduced it. It does not count if it was closed by hand, or by a commit that
 reached the branch without exactly one merged pull request. `resolvedAt` is the moment it closed.
+
+A payout claim is a line such as `payout: addr1...` in the contribution's description or in a comment on it.
+docket hands attest every one that mentions a payout address, with its author's immutable account id and
+whether anyone but that author has changed it. GitHub's edit history shows who made each edit, so the author
+may correct their own claim, but an edit by anyone else, or a revision deleted from the history, voids it. A
+description counts from when the pull request was opened, so any comment outranks it. attest decides which
+claim is valid.
 
 ## For maintainers
 

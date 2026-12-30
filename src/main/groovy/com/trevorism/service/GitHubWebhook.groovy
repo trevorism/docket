@@ -43,11 +43,14 @@ class GitHubWebhook {
             case "issues":
                 return action in ["closed", "reopened"] ? "github:issues.${action}".toString() : null
             case "pull_request":
-                return action == "closed" && delivery.path("pull_request").path("merged").asBoolean(false) ?
-                        "github:pull_request.merged" : null
+                if (action == "closed") {
+                    return delivery.path("pull_request").path("merged").asBoolean(false) ? "github:pull_request.merged" : null
+                }
+                return action == "edited" && GitHubAdapter.mentionsPayout(delivery.path("pull_request").path("body").asText("")) ?
+                        "github:claim.posted" : null
             case "issue_comment":
-                return action == "created" && delivery.path("issue").has("pull_request") &&
-                        delivery.path("comment").path("body").asText("").contains(GitHubAdapter.CLAIM_MARKER) ?
+                return action in ["created", "edited"] && delivery.path("issue").has("pull_request") &&
+                        GitHubAdapter.mentionsPayout(delivery.path("comment").path("body").asText("")) ?
                         "github:claim.posted" : null
             default:
                 return null

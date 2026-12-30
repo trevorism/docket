@@ -23,7 +23,7 @@ class GitHubWebhookTest {
         }
     }
 
-    static final String CLAIM = "trevorism-bounty-claim/v1\\ncontribution: github:trevorism/attest/pull/57"
+    static final String CLAIM = "Closes #42\\n\\npayout: addr_test1qqt490qlx0s8259e4yk2d9rxnv5qgmkq4nrz6n48tlljhuq90y0vqkxpry20pkv2sd7rw26ezkde85jswcahr2k0zpdq3u2ehc"
 
     RecordingNudges nudges = new RecordingNudges()
     GitHubWebhook webhook = new GitHubWebhook(nudges)
@@ -85,11 +85,34 @@ class GitHubWebhookTest {
     }
 
     @Test
+    void aClaimItsAuthorCorrectedNudgesToo() {
+        webhook.deliver("issue_comment",
+                delivery("edited", ""","issue":{"pull_request":{}},"comment":{"body":"${CLAIM}"}"""))
+
+        assertEquals([["github:trevorism/attest", "github:claim.posted"]], nudges.nudged)
+    }
+
+    @Test
     void commentsThatCannotBeClaimsDoNotNudge() {
         webhook.deliver("issue_comment", delivery("created", ',"issue":{"pull_request":{}},"comment":{"body":"LGTM"}'))
         webhook.deliver("issue_comment", delivery("created", ""","issue":{},"comment":{"body":"${CLAIM}"}"""))
         webhook.deliver("issue_comment",
-                delivery("edited", ""","issue":{"pull_request":{}},"comment":{"body":"${CLAIM}"}"""))
+                delivery("deleted", ""","issue":{"pull_request":{}},"comment":{"body":"${CLAIM}"}"""))
+
+        assertTrue(nudges.nudged.isEmpty())
+    }
+
+    @Test
+    void aDescriptionEditedToNameAPayoutAddressNudges() {
+        webhook.deliver("pull_request", delivery("edited", ""","pull_request":{"merged":true,"body":"${CLAIM}"}"""))
+
+        assertEquals([["github:trevorism/attest", "github:claim.posted"]], nudges.nudged)
+    }
+
+    @Test
+    void openingAPullRequestOrEditingOneWithoutAPayoutAddressDoesNotNudge() {
+        webhook.deliver("pull_request", delivery("opened", ""","pull_request":{"merged":false,"body":"${CLAIM}"}"""))
+        webhook.deliver("pull_request", delivery("edited", ',"pull_request":{"merged":true,"body":"Closes #42"}'))
 
         assertTrue(nudges.nudged.isEmpty())
     }

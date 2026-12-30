@@ -2,6 +2,7 @@ package com.trevorism.tracker
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.trevorism.model.ClaimComment
 import com.trevorism.model.Contribution
 import com.trevorism.model.ContributionReference
 import com.trevorism.model.ItemDescription
@@ -23,6 +24,12 @@ class GitHubAdapterTest {
     static final ItemReference ITEM = ItemReference.parse("github:trevorism/attest#42")
     static final ContributionReference PULL = ContributionReference.parse("github:trevorism/attest/pull/57")
     static final String CLOSED_AT = "2026-12-28T15:36:46Z"
+    static final String OPENED_AT = "2026-12-27T09:00:00Z"
+    static final String PAYEE = "addr_test1qqt490qlx0s8259e4yk2d9rxnv5qgmkq4nrz6n48tlljhuq90y0vqkxpry20pkv2sd7rw26ezkde85jswcahr2k0zpdq3u2ehc"
+    static final String PAYOUT_LINE = "payout: " + PAYEE
+    static final Map OCTOCAT = [__typename: "User", login: "octocat", databaseId: 583231]
+    static final Map MALLORY = [__typename: "User", login: "mallory", databaseId: 7]
+    static final Map NO_EDITS = [totalCount: 0, nodes: []]
 
     static class ScriptedGraphQl extends GitHubGraphQl {
         final List<Map> answers
@@ -70,13 +77,24 @@ class GitHubAdapterTest {
 
     static Map pull(Map extras = [:]) {
         return [repository: [isPrivate: false, pullRequest: [url: "https://github.com/trevorism/attest/pull/57",
-                merged: true, author: [__typename: "User", login: "octocat", databaseId: 583231],
-                comments: [nodes: []]] + extras]]
+                merged: true, body: "Closes #42", createdAt: OPENED_AT, lastEditedAt: null, author: OCTOCAT,
+                userContentEdits: NO_EDITS, comments: [nodes: []]] + extras]]
     }
 
     static Map comment(String body, Map extras = [:]) {
         return [url: "https://github.com/trevorism/attest/pull/57#issuecomment-1", body: body, createdAt: CLOSED_AT,
-                lastEditedAt: null, author: [__typename: "User", login: "octocat", databaseId: 583231]] + extras
+                lastEditedAt: null, author: OCTOCAT, userContentEdits: NO_EDITS] + extras
+    }
+
+    static Map editedBy(Map... editors) {
+        return [lastEditedAt: "2026-12-28T16:00:00Z", userContentEdits: [totalCount: editors.length,
+                nodes: editors.collect { Map editor -> [deletedAt: null, editor: editor] }]]
+    }
+
+    static ClaimComment onlyClaim(Map answer) {
+        List<ClaimComment> claims = answering(answer).contribution(PULL).claims
+        assertEquals(1, claims.size())
+        return claims[0]
     }
 
     static GitHubAdapter answering(Map... answers) {
@@ -298,50 +316,122 @@ class GitHubAdapterTest {
     }
 
     @Test
-    void onlyCommentsThatLookLikeClaimsAreHandedOnOldestFirst() {
+    void onlyCommentsThatMentionAPayoutAddressAreHandedOnOldestFirst() {
         Map answer = pull(comments: [nodes: [
                 comment("Thanks, merging!"),
-                comment("trevorism-bounty-claim/v1\ncontribution: github:trevorism/attest/pull/57",
-                        [url: "https://github.com/trevorism/attest/pull/57#issuecomment-2"]),
-                comment("trevorism-bounty-claim/v1\nnewer", [createdAt: "2026-12-29T00:00:00Z",
+                comment("What payout does this carry?"),
+                comment("Tested by sending to " + PAYEE),
+                comment(PAYOUT_LINE, [url: "https://github.com/trevorism/attest/pull/57#issuecomment-2"]),
+                comment("Bounty payout: `" + PAYEE + "`", [createdAt: "2026-12-29T00:00:00Z",
                         url: "https://github.com/trevorism/attest/pull/57#issuecomment-3"])]])
 
         Contribution contribution = answering(answer).contribution(PULL)
 
         assertEquals(2, contribution.claims.size())
         assertEquals("https://github.com/trevorism/attest/pull/57#issuecomment-2", contribution.claims[0].url)
-        assertTrue(contribution.claims[0].body.startsWith("trevorism-bounty-claim/v1\ncontribution:"))
+        assertEquals(PAYOUT_LINE, contribution.claims[0].body)
         assertEquals("github:583231", contribution.claims[0].author)
         assertEquals(Instant.parse(CLOSED_AT).toEpochMilli(), contribution.claims[0].createdAt)
         assertEquals(Instant.parse("2026-12-29T00:00:00Z").toEpochMilli(), contribution.claims[1].createdAt)
     }
 
     @Test
-    void anEditedClaimIsMarkedSoAttestCanRefuseIt() {
-        Map answer = pull(comments: [nodes: [
-                comment("trevorism-bounty-claim/v1 untouched"),
-                comment("trevorism-bounty-claim/v1 edited", [lastEditedAt: "2026-12-28T16:00:00Z"])]])
+    void theDescriptionIsAClaimDatedFromWhenThePullRequestOpenedSoAnyCommentOutranksIt() {
+        Map answer = pull(body: "Closes #42\n\n" + PAYOUT_LINE, comments: [nodes: [comment(PAYOUT_LINE)]])
 
-        Contribution contribution = answering(answer).contribution(PULL)
+        List<ClaimComment> claims = answering(answer).contribution(PULL).claims
 
-        assertFalse(contribution.claims[0].edited)
-        assertTrue(contribution.claims[1].edited)
+        assertEquals(2, claims.size())
+        assertEquals("https://github.com/trevorism/attest/pull/57", claims[0].url)
+        assertEquals("Closes #42\n\n" + PAYOUT_LINE, claims[0].body)
+        assertEquals("github:583231", claims[0].author)
+        assertEquals(Instant.parse(OPENED_AT).toEpochMilli(), claims[0].createdAt)
+        assertTrue(claims[0].createdAt < claims[1].createdAt)
     }
 
     @Test
-    void aClaimWhoseEditHistoryIsUnknownCountsAsEdited() {
-        Map unknown = comment("trevorism-bounty-claim/v1")
-        unknown.remove("lastEditedAt")
+    void aDescriptionWithoutAPayoutAddressIsNoClaim() {
+        assertTrue(answering(pull(body: "Closes #42; payout to follow")).contribution(PULL).claims.isEmpty())
+        assertTrue(answering(pull(body: null)).contribution(PULL).claims.isEmpty())
+    }
 
-        assertTrue(answering(pull(comments: [nodes: [unknown]])).contribution(PULL).claims[0].edited)
+    @Test
+    void aClaimNobodyEditedIsUntouched() {
+        assertFalse(onlyClaim(pull(comments: [nodes: [comment(PAYOUT_LINE)]])).editedByOthers)
+    }
+
+    @Test
+    void aClaimOnlyItsAuthorEditedStillCounts() {
+        assertFalse(onlyClaim(pull(comments: [nodes: [comment(PAYOUT_LINE, editedBy(OCTOCAT, OCTOCAT))]]))
+                .editedByOthers)
+        assertFalse(onlyClaim(pull([body: PAYOUT_LINE] + editedBy(OCTOCAT, OCTOCAT, OCTOCAT))).editedByOthers)
+    }
+
+    @Test
+    void aClaimAnyoneElseEditedIsMarkedSoAttestCanRefuseIt() {
+        assertTrue(onlyClaim(pull(comments: [nodes: [comment(PAYOUT_LINE, editedBy(OCTOCAT, MALLORY))]]))
+                .editedByOthers)
+        assertTrue(onlyClaim(pull([body: PAYOUT_LINE] + editedBy(MALLORY, OCTOCAT))).editedByOthers)
+    }
+
+    @Test
+    void anEditByADeletedAccountOrABotCountsAsSomeoneElses() {
+        assertTrue(onlyClaim(pull([body: PAYOUT_LINE] + editedBy(OCTOCAT, null))).editedByOthers)
+        assertTrue(onlyClaim(pull([body: PAYOUT_LINE] +
+                editedBy(OCTOCAT, [__typename: "Bot", login: "coderabbitai", databaseId: 583231]))).editedByOthers)
+    }
+
+    @Test
+    void aRevisionDeletedFromTheHistoryHidesWhoWroteItSoTheClaimCountsAsEditedByOthers() {
+        Map history = editedBy(OCTOCAT, OCTOCAT)
+        history.userContentEdits.nodes[0].deletedAt = "2026-12-28T17:00:00Z"
+
+        assertTrue(onlyClaim(pull(comments: [nodes: [comment(PAYOUT_LINE, history)]])).editedByOthers)
+    }
+
+    @Test
+    void anEditHistoryLongerThanDocketReadsCountsAsEditedByOthers() {
+        Map history = editedBy(OCTOCAT)
+        history.userContentEdits.totalCount = 51
+
+        assertTrue(onlyClaim(pull(comments: [nodes: [comment(PAYOUT_LINE, history)]])).editedByOthers)
+    }
+
+    @Test
+    void aClaimWhoseEditHistoryIsUnknownCountsAsEditedByOthers() {
+        Map noTimestamp = comment(PAYOUT_LINE)
+        noTimestamp.remove("lastEditedAt")
+        Map noHistory = comment(PAYOUT_LINE, editedBy(OCTOCAT))
+        noHistory.remove("userContentEdits")
+        Map emptyHistory = comment(PAYOUT_LINE, [lastEditedAt: "2026-12-28T16:00:00Z", userContentEdits: NO_EDITS])
+
+        [noTimestamp, noHistory, emptyHistory].each { Map unknown ->
+            assertTrue(onlyClaim(pull(comments: [nodes: [unknown]])).editedByOthers)
+        }
     }
 
     @Test
     void aClaimByAnotherAccountKeepsThatAccountsIdentity() {
-        Map answer = pull(comments: [nodes: [
-                comment("trevorism-bounty-claim/v1", [author: [__typename: "User", login: "mallory", databaseId: 7]])]])
+        ClaimComment claim = onlyClaim(pull(comments: [nodes: [comment(PAYOUT_LINE, [author: MALLORY])]]))
 
-        assertEquals("github:7", answering(answer).contribution(PULL).claims[0].author)
+        assertEquals("github:7", claim.author)
+        assertFalse(claim.editedByOthers)
+    }
+
+    @Test
+    void anEditedClaimWithNoIdentifiableAuthorCountsAsEditedByOthers() {
+        assertTrue(onlyClaim(pull([body: PAYOUT_LINE, author: null] + editedBy(OCTOCAT))).editedByOthers)
+    }
+
+    @Test
+    void aPayoutMentionNeedsTheWordPayoutAndAnAddressOnOneLine() {
+        assertTrue(GitHubAdapter.mentionsPayout(PAYOUT_LINE))
+        assertTrue(GitHubAdapter.mentionsPayout("**Bounty payout:** `" + PAYEE + "`"))
+        assertTrue(GitHubAdapter.mentionsPayout("Closes #42\r\nPAYOUT: addr1qx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzer3n0d3vllmyqwsx5wktcd8cc3sq835lu7drv2xwl2wywfgse35a3x"))
+        assertFalse(GitHubAdapter.mentionsPayout("payout\n" + PAYEE))
+        assertFalse(GitHubAdapter.mentionsPayout("payouts are handled elsewhere"))
+        assertFalse(GitHubAdapter.mentionsPayout(PAYEE))
+        assertFalse(GitHubAdapter.mentionsPayout(null))
     }
 
     @Test

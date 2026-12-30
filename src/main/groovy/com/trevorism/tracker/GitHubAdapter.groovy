@@ -20,8 +20,7 @@ class GitHubAdapter implements TrackerAdapter, ContributionAdapter {
 
     static final String OPT_OUT_FILE = ".github/trevorism-bounties.yml"
     static final String OPT_OUT_LABEL = "no-bounty"
-    static final String CLAIM_MARKER = "trevorism-bounty-claim/"
-
+    private static final Pattern PAYOUT_MENTION = ~/(?im)\bpayout\b[^\n]*\baddr(?:_test)?1/
     private static final Pattern BOUNTIES_CLOSED = ~/(?im)^\s*bounties\s*:\s*["']?closed["']?\s*(?:#.*)?$/
 
     static final String ISSUE_QUERY = '''
@@ -60,7 +59,11 @@ class GitHubAdapter implements TrackerAdapter, ContributionAdapter {
             pullRequest(number: $number) {
               url
               merged
+              body
+              createdAt
+              lastEditedAt
               author { __typename login ... on User { databaseId } }
+              userContentEdits(first: 50) { totalCount nodes { deletedAt editor { __typename login ... on User { databaseId } } } }
               comments(last: 100) {
                 nodes {
                   url
@@ -68,6 +71,7 @@ class GitHubAdapter implements TrackerAdapter, ContributionAdapter {
                   createdAt
                   lastEditedAt
                   author { __typename login ... on User { databaseId } }
+                  userContentEdits(first: 50) { totalCount nodes { deletedAt editor { __typename login ... on User { databaseId } } } }
                 }
               }
             }
@@ -137,7 +141,7 @@ class GitHubAdapter implements TrackerAdapter, ContributionAdapter {
         JsonNode author = pull.path("author")
         return new Contribution(ref: contribution.canonical, url: pull.path("url").asText(),
                 accepted: pull.path("merged").asBoolean(false), author: identity(author),
-                authorLogin: author.path("login").asText(null), claims: claims(pull.path("comments").path("nodes")))
+                authorLogin: author.path("login").asText(null), claims: claims(pull))
     }
 
     private JsonNode issueRepository(ItemReference item) {
@@ -191,18 +195,47 @@ class GitHubAdapter implements TrackerAdapter, ContributionAdapter {
         return null
     }
 
-    private static List<ClaimComment> claims(JsonNode comments) {
+    static boolean mentionsPayout(String body) {
+        return PAYOUT_MENTION.matcher(body ?: "").find()
+    }
+
+    private static List<ClaimComment> claims(JsonNode pull) {
         List<ClaimComment> claims = []
-        for (JsonNode comment : comments) {
-            String body = comment.path("body").asText("")
-            if (body.contains(CLAIM_MARKER)) {
-                claims << new ClaimComment(url: comment.path("url").asText(), body: body,
-                        author: identity(comment.path("author")),
-                        createdAt: Instant.parse(comment.path("createdAt").asText()).toEpochMilli(),
-                        edited: !comment.path("lastEditedAt").isNull())
+        if (mentionsPayout(pull.path("body").asText(""))) {
+            claims << claimIn(pull, pull.path("url").asText())
+        }
+        for (JsonNode comment : pull.path("comments").path("nodes")) {
+            if (mentionsPayout(comment.path("body").asText(""))) {
+                claims << claimIn(comment, comment.path("url").asText())
             }
         }
         return claims
+    }
+
+    private static ClaimComment claimIn(JsonNode content, String url) {
+        String author = identity(content.path("author"))
+        return new ClaimComment(url: url, body: content.path("body").asText(""), author: author,
+                createdAt: Instant.parse(content.path("createdAt").asText()).toEpochMilli(),
+                editedByOthers: editedByOthers(content, author))
+    }
+
+    private static boolean editedByOthers(JsonNode content, String author) {
+        JsonNode lastEditedAt = content.path("lastEditedAt")
+        if (lastEditedAt.isNull()) {
+            return false
+        }
+        JsonNode edits = content.path("userContentEdits")
+        JsonNode revisions = edits.path("nodes")
+        if (lastEditedAt.isMissingNode() || author == null || !revisions.isArray() || revisions.size() == 0 ||
+                edits.path("totalCount").asInt(Integer.MAX_VALUE) > revisions.size()) {
+            return true
+        }
+        for (JsonNode revision : revisions) {
+            if (!revision.path("deletedAt").isNull() || identity(revision.path("editor")) != author) {
+                return true
+            }
+        }
+        return false
     }
 
     private static String identity(JsonNode author) {
