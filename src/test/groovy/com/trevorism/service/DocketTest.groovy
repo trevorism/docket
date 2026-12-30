@@ -173,7 +173,8 @@ class DocketTest {
     void aResolvedItemNamesItsContributionItsClaimsAndTheMomentItResolved() {
         String id = docket.register(REF).id
         tracker.tracked = TrackedResolution.resolvedBy(PULL, RESOLVED_AT)
-        ClaimComment claim = new ClaimComment(body: "trevorism-bounty-claim/v1", author: "github:583231")
+        ClaimComment claim = new ClaimComment(body: "payout: addr_test1qqt490qlx0s8259e4yk2d9rxnv5qgmkq4nrz6n48tlljhuq90y0vqkxpry20pkv2sd7rw26ezkde85jswcahr2k0zpdq3u2ehc",
+                author: "github:583231")
         contributions.answer = mergedBy("github:583231", [claim])
 
         Resolution resolution = docket.resolution(id)

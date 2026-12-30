@@ -17,6 +17,7 @@ class Contribution {
     String author
     @Schema(description = "The author's current display name; never used to identify them")
     String authorLogin
-    @Schema(description = "Comments on it that look like signed payout claims, oldest first; attest decides which is valid")
+    @Schema(description = "Its description and comments, oldest first, wherever they mention a payout address; attest decides which "
+            + "claim is valid")
     List<ClaimComment> claims = []
 }
