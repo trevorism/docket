@@ -1,6 +1,7 @@
 package com.trevorism
 
 import com.trevorism.controller.ItemController
+import com.trevorism.controller.ReminderController
 import com.trevorism.controller.WebhookController
 import com.trevorism.micronaut.TrevorismSecurityRule
 import com.trevorism.service.Docket
@@ -20,6 +21,7 @@ class BeanWiringTest {
         withContext { ApplicationContext context ->
             assertTrue(context.getBean(ItemController) != null)
             assertTrue(context.getBean(WebhookController) != null)
+            assertTrue(context.getBean(ReminderController) != null)
             assertTrue(context.getBean(Docket) != null)
         }
     }

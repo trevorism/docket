@@ -50,6 +50,12 @@ class ItemRegistry {
                 provider: item.provider, dateRegistered: new Date()))
     }
 
+    DocketItem remindedAbout(DocketItem item, String contribution) {
+        DocketItem reminded = new DocketItem(id: item.id, ref: item.ref, tracker: item.tracker, provider: item.provider,
+                dateRegistered: item.dateRegistered, remindedContribution: contribution, dateReminded: new Date())
+        return repository.update(item.id, reminded)
+    }
+
     List<DocketItem> onTracker(String tracker) {
         return repository.filter(new SimpleFilter("tracker", FilterConstants.OPERATOR_EQUAL, tracker))
                 .findAll { DocketItem item -> item.tracker == tracker && genuine(item) }

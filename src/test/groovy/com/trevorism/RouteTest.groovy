@@ -64,6 +64,14 @@ class RouteTest {
     }
 
     @Test
+    void askingForAReminderWithoutATokenIsRefused() {
+        HttpResponse<String> response = send(to("/api/item/917267905328938830/reminder").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString('{"network":"preprod"}')))
+
+        assertTrue(response.statusCode() in [401, 403], "${response.statusCode()}: ${response.body()}")
+    }
+
+    @Test
     void aGitHubPingIsAnsweredWithoutAToken() {
         HttpResponse<String> response = send(to("/api/webhook/github").header("Content-Type", "application/json")
                 .header("X-GitHub-Event", "ping").POST(HttpRequest.BodyPublishers.ofString('{"zen":"Keep it logically awesome."}')))

@@ -7,4 +7,6 @@ class DocketItem {
     String tracker
     String provider
     Date dateRegistered
+    String remindedContribution
+    Date dateReminded
 }

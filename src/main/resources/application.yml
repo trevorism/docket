@@ -17,9 +17,11 @@ micronaut:
         mapping: /swagger-ui/**
 docket:
   nudge-interval-millis: 30000
+  escrow-url: https://escrow.trade.trevorism.com
   github:
     graphql-url: https://api.github.com/graphql
     token-secret: projects/trevorism-keys/secrets/docket-github-token/versions/latest
+    bot-token-secret: projects/trevorism-keys/secrets/docket-bot-token/versions/latest
 netty:
   default:
     allocator:
