@@ -122,6 +122,20 @@ class ItemRegistryTest {
     }
 
     @Test
+    void aReminderIsRecordedOnTheItemWithoutLosingWhatWasRegistered() {
+        DocketItem registered = registry.register(ATTEST_42)
+
+        registry.remindedAbout(registered, "github:trevorism/attest/pull/57")
+
+        DocketItem stored = registry.get(registered.id)
+        assertEquals("github:trevorism/attest/pull/57", stored.remindedContribution)
+        assertNotNull(stored.dateReminded)
+        assertEquals(registered.ref, stored.ref)
+        assertEquals(registered.tracker, stored.tracker)
+        assertEquals(registered.dateRegistered, stored.dateRegistered)
+    }
+
+    @Test
     void theItemsOnATrackerAreTheGenuineOnesRegisteredThere() {
         String first = registry.register(ATTEST_42).id
         String second = registry.register(ATTEST_43).id

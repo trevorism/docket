@@ -71,7 +71,7 @@ class GitHubGraphQl {
         int status = response.statusCode()
         if (status == 401) {
             heldToken = null
-            throw new IllegalStateException("GitHub refused docket's token (401); replace it with a valid read-only token")
+            throw new IllegalStateException("GitHub refused ${tokenSource()} (401); replace it with a valid one")
         }
         if (status >= 300) {
             throw new IllegalStateException("GitHub answered ${status}: ${quoted(response.body())}")
@@ -89,6 +89,10 @@ class GitHubGraphQl {
             heldToken = token
         }
         return token
+    }
+
+    private String tokenSource() {
+        return configuredToken ? "the configured token" : "the token in ${tokenSecret}".toString()
     }
 
     private static JsonNode parse(String answer) {

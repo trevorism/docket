@@ -13,6 +13,7 @@ class InMemoryItems implements Repository<DocketItem> {
     final Map<String, DocketItem> stored = [:]
     final List<SimpleFilter> filters = []
     int creations = 0
+    int updates = 0
 
     void plant(DocketItem item) {
         stored[item.id] = item
@@ -48,7 +49,9 @@ class InMemoryItems implements Repository<DocketItem> {
 
     @Override
     DocketItem update(String id, DocketItem item) {
-        throw new UnsupportedOperationException()
+        updates++
+        stored[id] = copy(item)
+        return copy(item)
     }
 
     @Override
@@ -82,6 +85,7 @@ class InMemoryItems implements Repository<DocketItem> {
 
     private static DocketItem copy(DocketItem item) {
         return new DocketItem(id: item.id, ref: item.ref, tracker: item.tracker, provider: item.provider,
-                dateRegistered: item.dateRegistered)
+                dateRegistered: item.dateRegistered, remindedContribution: item.remindedContribution,
+                dateReminded: item.dateReminded)
     }
 }

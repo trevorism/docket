@@ -171,12 +171,27 @@ class GitHubGraphQlTest {
             GitHubGraphQl graphQl = new GitHubGraphQl(urlOf(server), "", SECRET, secrets)
             IllegalStateException thrown = assertThrows(IllegalStateException) { graphQl.query("{ q }", [:]) }
             assertTrue(thrown.message.contains("401"), thrown.message)
+            assertTrue(thrown.message.contains(SECRET), "a refusal names which token to replace: ${thrown.message}")
             assertTrue(!thrown.message.contains("revoked"), "the token must never appear in an error")
 
             graphQl.query("{ q }", [:])
 
             assertEquals(2, secrets.reads)
             assertEquals("bearer rotated", exchanges[1].headers["authorization"])
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    void aRefusedConfiguredTokenIsCalledThat() {
+        HttpServer server = answering([401], '{"message":"Bad credentials"}', [])
+        try {
+            IllegalStateException thrown = assertThrows(IllegalStateException) {
+                new GitHubGraphQl(urlOf(server), "t0ken", SECRET, null).query("{ q }", [:])
+            }
+            assertTrue(thrown.message.contains("configured token"), thrown.message)
+            assertTrue(!thrown.message.contains("t0ken"), "the token must never appear in an error")
         } finally {
             server.stop(0)
         }

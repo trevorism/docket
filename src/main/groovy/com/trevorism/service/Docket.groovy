@@ -48,9 +48,10 @@ class Docket {
 
     ItemDescription describeRegistered(String id) {
         DocketItem registered = registry.get(id)
-        if (!registered) {
-            return null
-        }
+        return registered ? describeItem(registered) : null
+    }
+
+    ItemDescription describeItem(DocketItem registered) {
         ItemReference item = ItemReference.parse(registered.ref)
         ItemDescription description = trackerFor(item).describe(item)
         description.id = registered.id
@@ -59,9 +60,10 @@ class Docket {
 
     Resolution resolution(String id) {
         DocketItem registered = registry.get(id)
-        if (!registered) {
-            return null
-        }
+        return registered ? resolutionOf(registered) : null
+    }
+
+    Resolution resolutionOf(DocketItem registered) {
         ItemReference item = ItemReference.parse(registered.ref)
         Resolution resolution = new Resolution(itemId: registered.id, ref: item.canonical)
         TrackedResolution tracked = trackerFor(item).resolution(item)
