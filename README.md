@@ -14,11 +14,14 @@ docket only reads. It never comments, labels or writes to a tracker.
 
 | Route | Access | What it answers |
 |---|---|---|
-| `GET /api/item?ref=github:owner/repo#42` | open | The item as its tracker shows it, whether it takes bounties, and its id once registered |
+| `GET /api/item?ref=github:owner/repo%2342` | open | The item as its tracker shows it, whether it takes bounties, and its id once registered |
 | `POST /api/item` `{"ref": "..."}` | token | Registers an open item that takes bounties. Its feed is `work:<id>` |
 | `GET /api/item/{id}` | open | A registered item as its tracker shows it now |
 | `GET /api/item/{id}/resolution` | open | Whether it resolved, when, by which contribution, and the payout claims on it |
 | `POST /api/webhook/github` | open | An optional GitHub webhook that asks attest to look again |
+
+In a URL, `#` starts a fragment and is never sent, so write it as `%23`, or pass the issue's own URL:
+`/api/item?ref=https://github.com/owner/repo/issues/42`.
 
 An item's id is the first 63 bits of the SHA-256 of its canonical reference, so a feed name commits to
 exactly one work item and a registry entry whose reference does not hash to its id is ignored.
